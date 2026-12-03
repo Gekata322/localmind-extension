@@ -4,10 +4,10 @@ import { defineConfig } from 'wxt';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifest: {
-    name: 'LocalMind',
+    name: 'LocalMind — Local AI Assistant',
     short_name: 'LocalMind',
     description:
-      'Privacy-first AI assistant that runs entirely in your browser. Summarize and explain any page - no servers, no tracking.',
+      'Privacy-first local AI assistant that summarizes any page without sending data anywhere.',
     permissions: ['sidePanel', 'activeTab', 'scripting', 'unlimitedStorage'],
     icons: {
       16: '/icon/16.png',
@@ -17,10 +17,6 @@ export default defineConfig({
     },
     action: {
       default_title: 'Открыть LocalMind',
-      default_icon: {
-        16: '/icon/16.png',
-        32: '/icon/32.png',
-      },
     },
     content_security_policy: {
       // WASM-компиляция нужна резервному WebGPU-движку (WebLLM).
