@@ -1,0 +1,19 @@
+{
+  "name": "localmind-extension",
+  "version": "0.1.0",
+  "description": "Privacy-first local AI assistant for the browser. On-device page analysis - no servers, no tracking.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node scripts/gen-icons.mjs && wxt",
+    "build": "node scripts/gen-icons.mjs && wxt build",
+    "zip": "wxt zip",
+    "icons": "node scripts/gen-icons.mjs",
+    "compile": "tsc --noEmit",
+    "postinstall": "wxt prepare"
+  }
+}
