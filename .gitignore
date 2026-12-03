@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build output & WXT internals
+.output/
+.wxt/
+
+# Bundler reports
+stats.html
+
+# Generated assets (rebuilt deterministically by scripts/gen-icons.mjs)
+public/icon/
+
+# Logs
+*.log
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.*
+
+# Lockfile is not published in this MVP; CI resolves fresh versions.
+package-lock.json
