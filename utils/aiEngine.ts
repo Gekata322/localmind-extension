@@ -419,6 +419,21 @@ export class AIClient {
     this.active = 'webgpu-local';
   }
 
+  /**
+   * Chooses the engine the panel should advertise BEFORE any download:
+   * ready Chrome AI wins; otherwise WebGPU; a still-downloadable Chrome
+   * model is last (the browser would fetch ~2 GB of Gemini Nano).
+   */
+  async detectBestEngine(): Promise<EngineId | null> {
+    const chromeAvailability = await ChromeAIEngine.availability();
+    if (chromeAvailability === 'available') return 'chrome-ai';
+    if (await WebGPUEngine.isWebGPUAvailable()) return 'webgpu-local';
+    if (chromeAvailability === 'downloadable' || chromeAvailability === 'downloading') {
+      return 'chrome-ai';
+    }
+    return null;
+  }
+
   /** Chooses the best usable engine, preferring `preferred`. */
   async ensureEngine(
     preferred: EngineId,
@@ -432,7 +447,7 @@ export class AIClient {
       try {
         if (engineId === 'chrome-ai') {
           const engine = this.ensureChromeEngine();
-          await engine.initialize(undefined, systemPrompt);
+          await engine.initialize(onProgress, systemPrompt);
         } else {
           if (!(await WebGPUEngine.isWebGPUAvailable())) {
             throw new Error('WEBGPU_UNAVAILABLE');
@@ -453,23 +468,29 @@ export class AIClient {
 
   async generate(
     systemPrompt: string,
-    userPrompt: string,
+    messages: ReadonlyArray<ChatTurn>,
     handlers: {
       onToken: (token: string) => void;
       signal?: AbortSignal;
+      onProgress?: (progress: number) => void;
       onEngineFallback?: (from: EngineId, to: EngineId, reason: string) => void;
     },
     preferred: EngineId = 'chrome-ai',
   ): Promise<{ text: string; engine: EngineId }> {
-    let engineId = await this.ensureEngine(preferred, systemPrompt);
+    const lastTurn = messages[messages.length - 1];
+    if (!lastTurn || lastTurn.role !== 'user') {
+      throw new Error('INVALID_MESSAGE_HISTORY: последним сообщением должен быть запрос пользователя.');
+    }
+
+    let engineId = await this.ensureEngine(preferred, systemPrompt, handlers.onProgress);
 
     // One retry on the alternative engine if the primary one breaks mid-run.
     for (;;) {
       try {
         const text =
           engineId === 'chrome-ai'
-            ? await this.generateWithChrome(systemPrompt, userPrompt, handlers)
-            : await this.generateWithWebGPU(systemPrompt, userPrompt, handlers);
+            ? await this.generateWithChrome(systemPrompt, messages, handlers)
+            : await this.generateWithWebGPU(systemPrompt, messages, handlers);
         return { text, engine: engineId };
       } catch (error) {
         if (isAbortError(error)) throw error;
@@ -483,13 +504,13 @@ export class AIClient {
 
   private async generateWithChrome(
     systemPrompt: string,
-    userPrompt: string,
+    messages: ReadonlyArray<ChatTurn>,
     handlers: { onToken: (token: string) => void; signal?: AbortSignal },
   ): Promise<string> {
     const engine = this.ensureChromeEngine();
     await engine.initialize(undefined, systemPrompt);
     return engine.stream({
-      messages: [{ role: 'user', content: userPrompt }],
+      messages,
       systemPrompt,
       onToken: handlers.onToken,
       signal: handlers.signal,
@@ -498,16 +519,29 @@ export class AIClient {
 
   private async generateWithWebGPU(
     systemPrompt: string,
-    userPrompt: string,
+    messages: ReadonlyArray<ChatTurn>,
     handlers: { onToken: (token: string) => void; signal?: AbortSignal },
   ): Promise<string> {
     const engine = this.ensureWebGPUEngine();
     await engine.initialize();
     return engine.stream({
-      messages: [{ role: 'user', content: userPrompt }],
+      messages,
       systemPrompt,
       onToken: handlers.onToken,
       signal: handlers.signal,
     });
+  }
+
+  /** Drops the whole dialog: resets the stateful Chrome session. */
+  async reset(): Promise<void> {
+    if (this.chrome) await this.chrome.reset();
+    if (this.webgpu) await this.webgpu.reset();
+  }
+
+  /** Releases engine resources (called when the panel unmounts). */
+  dispose(): void {
+    this.chrome?.dispose();
+    this.webgpu?.dispose();
+    this.active = null;
   }
 }

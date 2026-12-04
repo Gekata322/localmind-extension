@@ -17,7 +17,14 @@ export default defineConfig({
     },
     action: {
       default_title: 'Открыть LocalMind',
+      default_icon: {
+        16: '/icon/16.png',
+        32: '/icon/32.png',
+        48: '/icon/48.png',
+        128: '/icon/128.png',
+      },
     },
+    minimum_chrome_version: '116',
     content_security_policy: {
       // WASM-компиляция нужна резервному WebGPU-движку (WebLLM).
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",

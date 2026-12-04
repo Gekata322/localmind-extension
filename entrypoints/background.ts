@@ -1,6 +1,5 @@
 import { defineBackground } from '#imports';
-
-const TAB_CHANGED_MESSAGE = 'localmind:tab-changed';
+import { TAB_CHANGED_MSG } from '../utils/messages';
 
 export default defineBackground(() => {
   // Клик по иконке на панели инструментов открывает боковую панель
@@ -16,7 +15,7 @@ export default defineBackground(() => {
   // доставка не удалась — молча игнорируем.
   const notifySidePanel = (tabId?: number) => {
     void chrome.runtime
-      .sendMessage({ type: TAB_CHANGED_MESSAGE, tabId })
+      .sendMessage({ type: TAB_CHANGED_MSG, tabId })
       .catch(() => undefined);
   };
 

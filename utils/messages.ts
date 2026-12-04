@@ -6,6 +6,9 @@
 /** Side panel → content script: попросить извлечь текст текущей страницы. */
 export const EXTRACT_CONTENT_MSG = 'localmind:extract-content' as const;
 
+/** Background → side panel: активная вкладка обновилась или сменилась. */
+export const TAB_CHANGED_MSG = 'localmind:tab-changed' as const;
+
 /** Ответ content-скрипта на запрос извлечения. */
 export interface ExtractContentResponse {
   ok: boolean;

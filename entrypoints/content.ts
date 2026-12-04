@@ -1,6 +1,6 @@
 import { defineContentScript } from '#imports';
 import { Readability } from '@mozilla/readability';
-import { EXTRACT_CONTENT_MSG } from '../utils/messages';
+import { EXTRACT_CONTENT_MSG, type ExtractContentResponse } from '../utils/messages';
 
 /**
  * Извлечение текста статьи для LocalMind.
@@ -21,31 +21,15 @@ interface ExtractRequest {
   type?: string;
 }
 
-interface ExtractSuccess {
-  ok: true;
-  data: {
-    title: string;
-    content: string;
-    url: string;
-  };
-}
-
-interface ExtractFailure {
-  ok: false;
-  error: string;
-}
-
-export type ExtractResponse = ExtractSuccess | ExtractFailure;
-
 function isRestrictedPage(): boolean {
   const isPdf = (document.contentType ?? '').toLowerCase().includes('pdf');
   return RESTRICTED_PROTOCOLS.includes(location.protocol) || isPdf;
 }
 
-function extractPage(): ExtractResponse {
+function extractPage(): ExtractContentResponse {
   try {
     if (isRestrictedPage()) {
-      return { ok: false, error: 'restricted-page' } satisfies ExtractResponse;
+      return { ok: false, error: 'restricted-page' } satisfies ExtractContentResponse;
     }
 
     const cloned = document.cloneNode(true) as Document;
@@ -54,22 +38,21 @@ function extractPage(): ExtractResponse {
     const content = rawText.replace(/\s+/g, ' ').trim().slice(0, MAX_CONTENT_LENGTH);
 
     if (!content) {
-      return { ok: false, error: 'no-content' } satisfies ExtractResponse;
+      return { ok: false, error: 'no-content' } satisfies ExtractContentResponse;
     }
 
     return {
       ok: true,
-      data: {
-        title: article?.title || document.title || location.hostname,
-        content,
-        url: location.href,
-      },
-    } satisfies ExtractResponse;
+      title: article?.title || document.title || location.hostname,
+      content,
+      url: location.href,
+      lang: document.documentElement.lang || undefined,
+    } satisfies ExtractContentResponse;
   } catch (error) {
     return {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
-    } satisfies ExtractResponse;
+    } satisfies ExtractContentResponse;
   }
 }
 
