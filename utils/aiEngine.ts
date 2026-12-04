@@ -461,9 +461,7 @@ export class AIClient {
         console.warn(`[LocalMind] Engine ${engineId} unavailable:`, describeError(error));
       }
     }
-    throw new Error(
-      'NO_ENGINE_AVAILABLE: ни встроенный ИИ Chrome, ни WebGPU недоступны в этом браузере.',
-    );
+    throw new Error('NO_ENGINE_AVAILABLE');
   }
 
   async generate(
@@ -479,7 +477,7 @@ export class AIClient {
   ): Promise<{ text: string; engine: EngineId }> {
     const lastTurn = messages[messages.length - 1];
     if (!lastTurn || lastTurn.role !== 'user') {
-      throw new Error('INVALID_MESSAGE_HISTORY: последним сообщением должен быть запрос пользователя.');
+      throw new Error('INVALID_MESSAGE_HISTORY');
     }
 
     let engineId = await this.ensureEngine(preferred, systemPrompt, handlers.onProgress);
