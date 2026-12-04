@@ -1,109 +1,133 @@
 /**
- * Готовые действия над статьёй и строки интерфейса (русская локаль).
+ * Ready-made article actions, system prompts and prompt builders
+ * for both locales (English and Russian).
  */
 
-export const SYSTEM_PROMPT_RU =
-  'Ты — LocalMind, локальный ИИ-ассистент внутри браузера. Ты работаешь полностью на устройстве ' +
-  'пользователя и не отправляешь данные в интернет. Отвечай на русском языке, кратко и по делу, ' +
-  'используя Markdown. Опирайся на предоставленный текст страницы; если информации не хватает — ' +
-  'честно скажи об этом.';
+import type { Lang } from './i18n';
+
+export const SYSTEM_PROMPTS: Record<Lang, string> = {
+  ru:
+    'Ты — LocalMind, локальный ИИ-ассистент внутри браузера. Ты работаешь полностью на устройстве ' +
+    'пользователя и не отправляешь данные в интернет. Отвечай на русском языке, кратко и по делу, ' +
+    'используя Markdown. Опирайся на предоставленный текст страницы; если информации не хватает — ' +
+    'честно скажи об этом.',
+  en:
+    "You are LocalMind, a local AI assistant inside the browser. You run fully on the user's " +
+    'device and never send data to the internet. Answer in English, concisely and to the point, ' +
+    'using Markdown. Base your answer on the provided page text; if the information is missing, ' +
+    'say so honestly.',
+};
 
 export type PromptActionId = 'summary' | 'key-points' | 'simple-explanation';
 
 export interface PromptAction {
   id: PromptActionId;
   label: string;
-  /** Полный промпт для первого обращения к странице; {content} заменяется текстом статьи. */
+  /** Full prompt for the first request to a page; {content} is replaced with the article text. */
   template: string;
-  /** Краткая инструкция для повторного обращения, когда текст уже в контексте диалога. */
+  /** Short instruction for follow-up requests, when the page text is already in the conversation. */
   instruction: string;
 }
 
-export const PROMPT_ACTIONS: PromptAction[] = [
-  {
-    id: 'summary',
-    label: 'Суть статьи',
-    template:
-      'Проанализируй текст статьи и коротко передай её суть в 3–5 предложениях. ' +
-      'Пиши по-русски, без вступлений и лишних фраз.\n\nТЕКСТ СТАТЬИ:\n{content}',
-    instruction: 'Кратко передай суть статьи — 3–5 предложений, без вступлений.',
-  },
-  {
-    id: 'key-points',
-    label: 'Главные тезисы',
-    template:
-      'Извлеки из текста статьи главные тезисы и оформи их как маркированный список из 5–8 пунктов. ' +
-      'Каждый пункт — одно законченное предложение. Пиши по-русски.\n\nТЕКСТ СТАТЬИ:\n{content}',
-    instruction:
-      'Выдели главные тезисы статьи в виде маркированного списка из 5–8 пунктов.',
-  },
-  {
-    id: 'simple-explanation',
-    label: 'Объясни просто',
-    template:
-      'Объясни содержание статьи простым и понятным языком, как для человека, который впервые слышит о теме. ' +
-      'Используй бытовые аналогии и избегай терминов, а при необходимости — сразу объясняй их. ' +
-      'Пиши по-русски, объём 1–2 абзаца.\n\nТЕКСТ СТАТЬИ:\n{content}',
-    instruction:
-      'Объясни содержание статьи простыми словами, как для человека без специальных знаний.',
-  },
-];
-
-export const UI_TEXT = {
-  unnamedTab: 'Без названия',
-  reading: 'Читаем страницу…',
-  noTab: 'Откройте обычную веб-страницу, чтобы начать работу.',
-  restrictedPage:
-    'Эта страница системная (chrome:// или PDF) — извлечение текста недоступно. Откройте обычную статью.',
-  extractFailed: 'Не удалось извлечь текст страницы. Обновите страницу и попробуйте снова.',
-  noContent: 'На странице не найден текст статьи.',
-  engineChecking: 'Проверяем движок…',
-  engineChromeAi: 'Chrome AI',
-  engineWebgpu: 'WebGPU Local',
-  engineNone: 'ИИ недоступен',
-  engineNoneHint:
-    'Локальный ИИ не найден в этом браузере. Включите Chrome Built-in AI (см. README) ' +
-    'или запустите LocalMind в браузере с поддержкой WebGPU.',
-  engineNotReady: 'Локальная модель ещё не готова. Подождите несколько секунд.',
-  engineError: 'Ошибка локального ИИ-движка',
-  emptyState: 'Выберите одно из действий выше — LocalMind проанализирует текущую статью.',
-  emptyStateHint: 'Данные обрабатываются локально на вашем устройстве',
-  thinking: 'Думает…',
-  downloading: 'Загрузка локальной модели',
-  downloadHint:
-    'Веса модели (~1 ГБ) скачиваются один раз и сохраняются на устройстве — в следующий раз загрузка не потребуется.',
-  stop: 'Остановить',
-  clear: 'Очистить диалог',
-  inputPlaceholder: 'Задайте вопрос по статье…',
-  stopped: 'Генерация остановлена',
-} as const;
+export const PROMPT_ACTIONS_BY_LANG: Record<Lang, PromptAction[]> = {
+  ru: [
+    {
+      id: 'summary',
+      label: 'Суть статьи',
+      template:
+        'Проанализируй текст статьи и коротко передай её суть в 3–5 предложениях. ' +
+        'Пиши по-русски, без вступлений и лишних фраз.\n\nТЕКСТ СТАТЬИ:\n{content}',
+      instruction: 'Кратко передай суть статьи — 3–5 предложений, без вступлений.',
+    },
+    {
+      id: 'key-points',
+      label: 'Главные тезисы',
+      template:
+        'Извлеки из текста статьи главные тезисы и оформи их как маркированный список из 5–8 пунктов. ' +
+        'Каждый пункт — одно законченное предложение. Пиши по-русски.\n\nТЕКСТ СТАТЬИ:\n{content}',
+      instruction:
+        'Выдели главные тезисы статьи в виде маркированного списка из 5–8 пунктов.',
+    },
+    {
+      id: 'simple-explanation',
+      label: 'Объясни просто',
+      template:
+        'Объясни содержание статьи простым и понятным языком, как для человека, который впервые слышит о теме. ' +
+        'Используй бытовые аналогии и избегай терминов, а при необходимости — сразу объясняй их. ' +
+        'Пиши по-русски, объём 1–2 абзаца.\n\nТЕКСТ СТАТЬИ:\n{content}',
+      instruction:
+        'Объясни содержание статьи простыми словами, как для человека без специальных знаний.',
+    },
+  ],
+  en: [
+    {
+      id: 'summary',
+      label: 'Summarize',
+      template:
+        'Analyze the article text and briefly convey its essence in 3–5 sentences. ' +
+        'Write in English, without preamble and filler phrases.\n\nARTICLE TEXT:\n{content}',
+      instruction: 'Briefly summarize the article — 3–5 sentences, without preamble.',
+    },
+    {
+      id: 'key-points',
+      label: 'Key points',
+      template:
+        'Extract the main points from the article text and format them as a bulleted list of 5–8 items. ' +
+        'Each item must be one complete sentence. Write in English.\n\nARTICLE TEXT:\n{content}',
+      instruction: 'Extract the main points of the article as a bulleted list of 5–8 items.',
+    },
+    {
+      id: 'simple-explanation',
+      label: 'Explain simply',
+      template:
+        'Explain the article content in plain and simple language, as if for a person hearing about ' +
+        'the topic for the first time. Use everyday analogies, avoid jargon, and explain terms ' +
+        'immediately when they are necessary. Write in English, 1–2 paragraphs.\n\nARTICLE TEXT:\n{content}',
+      instruction:
+        'Explain the article content in simple words, as for a reader without specialized knowledge.',
+    },
+  ],
+};
 
 export interface ActionPromptOptions {
-  /** Включать ли полный текст статьи в промпт. */
+  /** Include the full article text in the prompt. */
   includeContent: boolean;
-  /** Заголовок страницы для краткого промпта. */
+  /** Page title for the short follow-up prompt. */
   pageTitle?: string;
+  /** Locale for the wording of the follow-up prompt. */
+  lang: Lang;
 }
 
 export function buildActionPrompt(
   action: PromptAction,
   content: string,
-  options: ActionPromptOptions = { includeContent: true },
+  options: ActionPromptOptions,
 ): string {
   if (options.includeContent) {
     return action.template.replace('{content}', content);
+  }
+  if (options.lang === 'en') {
+    const title = options.pageTitle ? `"${options.pageTitle}"` : 'the current page';
+    return `${action.instruction} The page text for ${title} has already been shared earlier in this conversation.`;
   }
   const title = options.pageTitle ? `«${options.pageTitle}»` : 'текущей страницы';
   return `${action.instruction} Текст страницы ${title} уже передан ранее в этом диалоге.`;
 }
 
-/** Собирает первый пользовательский промпт с контекстом страницы. */
+/** Builds the first free-form prompt with the page context attached. */
 export function buildContextualPrompt(
   question: string,
   pageTitle: string,
   pageUrl: string,
   content: string,
+  lang: Lang,
 ): string {
+  if (lang === 'en') {
+    return (
+      `Page context "${pageTitle}" (${pageUrl}):\n\n"""\n${content}\n"""\n\n` +
+      `Question: ${question}`
+    );
+  }
   return (
     `Контекст страницы «${pageTitle}» (${pageUrl}):\n\n"""\n${content}\n"""\n\n` +
     `Вопрос: ${question}`
