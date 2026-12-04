@@ -23,12 +23,12 @@ import {
   TAB_CHANGED_MSG,
   type ExtractMessageResult,
 } from '../../utils/messages';
+import { loadLang, saveLang, UI_TEXT, type Lang, type UIStrings } from '../../utils/i18n';
 import {
   buildActionPrompt,
   buildContextualPrompt,
-  PROMPT_ACTIONS,
-  SYSTEM_PROMPT_RU,
-  UI_TEXT,
+  PROMPT_ACTIONS_BY_LANG,
+  SYSTEM_PROMPTS,
   type PromptActionId,
 } from '../../utils/prompts';
 
@@ -59,9 +59,9 @@ const ACTION_ICONS: Record<PromptActionId, LucideIcon> = {
   'simple-explanation': Lightbulb,
 };
 
-const ENGINE_LABEL: Record<EngineId, string> = {
-  'chrome-ai': UI_TEXT.engineChromeAi,
-  'webgpu-local': UI_TEXT.engineWebgpu,
+const ENGINE_LABELS: Record<Lang, Record<EngineId, string>> = {
+  ru: { 'chrome-ai': UI_TEXT.ru.engineChromeAi, 'webgpu-local': UI_TEXT.ru.engineWebgpu },
+  en: { 'chrome-ai': UI_TEXT.en.engineChromeAi, 'webgpu-local': UI_TEXT.en.engineWebgpu },
 };
 
 /** Пауза перед перечитыванием страницы при уведомлении о смене вкладки. */
@@ -77,6 +77,17 @@ function isHttpUrl(url: string | null | undefined): boolean {
 
 function toErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** Maps engine error codes to a localized, human-readable message. */
+function localizeError(message: string, strings: UIStrings): string {
+  if (message.startsWith('NO_ENGINE_AVAILABLE')) return strings.noEngineError;
+  if (message.startsWith('INVALID_MESSAGE_HISTORY')) return strings.engineError;
+  if (/^[A-Z][A-Z0-9_]*(:|$)/.test(message)) {
+    const code = message.split(':')[0]?.trim() || message;
+    return `${strings.engineError}: ${code}`;
+  }
+  return message;
 }
 
 function hostnameOf(url: string): string {
@@ -114,12 +125,13 @@ function sendExtractRequest(tabId: number): Promise<ExtractMessageResult> {
 /* Small components                                                    */
 /* ------------------------------------------------------------------ */
 
-function EngineBadge({ status }: { status: EngineStatus }) {
+function EngineBadge({ status, lang }: { status: EngineStatus; lang: Lang }) {
+  const strings = UI_TEXT[lang];
   if (status === 'checking') {
     return (
       <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[11px] text-zinc-400">
         <LoaderCircle className="h-3 w-3 animate-spin" />
-        {UI_TEXT.engineChecking}
+        {strings.engineChecking}
       </span>
     );
   }
@@ -128,7 +140,7 @@ function EngineBadge({ status }: { status: EngineStatus }) {
     return (
       <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-red-500/20 bg-red-500/[0.08] px-2 py-0.5 text-[11px] text-red-300">
         <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-        {UI_TEXT.engineNone}
+        {strings.engineNone}
       </span>
     );
   }
@@ -142,8 +154,31 @@ function EngineBadge({ status }: { status: EngineStatus }) {
   return (
     <span className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] ${accent}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {ENGINE_LABEL[status]}
+      {ENGINE_LABELS[lang][status]}
     </span>
+  );
+}
+
+/** Переключатель языка интерфейса: EN / RU. */
+function LangToggle({ lang, onChange }: { lang: Lang; onChange: (next: Lang) => void }) {
+  return (
+    <div className="flex shrink-0 items-center rounded-full border border-white/10 bg-white/[0.04] p-0.5">
+      {(['en', 'ru'] as Lang[]).map((code) => (
+        <button
+          key={code}
+          type="button"
+          aria-pressed={lang === code}
+          onClick={() => onChange(code)}
+          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide transition-colors ${
+            lang === code
+              ? 'bg-violet-500 text-white'
+              : 'text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          {code}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -167,23 +202,29 @@ function PageCard({
   page,
   busy,
   onReload,
+  lang,
 }: {
   status: PageStatus;
   page: PageInfo | null;
   busy: boolean;
   onReload: () => void;
+  lang: Lang;
 }) {
+  const strings = UI_TEXT[lang];
+
   if (status === 'ready' && page) {
     return (
       <div className="flex items-center gap-2.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2.5">
         <FaviconIcon src={page.faviconUrl} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[12.5px] font-medium text-zinc-200">{page.title}</div>
+          <div className="truncate text-[12.5px] font-medium text-zinc-200">
+            {page.title || strings.unnamedTab}
+          </div>
           <div className="truncate text-[10.5px] text-zinc-500">{hostnameOf(page.url)}</div>
         </div>
         <button
           type="button"
-          title="Перечитать страницу"
+          title={strings.reloadPage}
           disabled={busy}
           onClick={onReload}
           className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-300 disabled:pointer-events-none disabled:opacity-40"
@@ -198,24 +239,24 @@ function PageCard({
     status === 'loading'
       ? {
           icon: <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-zinc-500" />,
-          text: UI_TEXT.reading,
+          text: strings.reading,
           accent: 'text-zinc-400',
         }
       : status === 'restricted'
         ? {
             icon: <Link2Off className="h-4 w-4 shrink-0 text-amber-400" />,
-            text: UI_TEXT.restrictedPage,
+            text: strings.restrictedPage,
             accent: 'text-amber-200/90',
           }
         : status === 'empty'
           ? {
               icon: <FileText className="h-4 w-4 shrink-0 text-amber-400" />,
-              text: UI_TEXT.noContent,
+              text: strings.noContent,
               accent: 'text-amber-200/90',
             }
           : {
               icon: <TriangleAlert className="h-4 w-4 shrink-0 text-red-400" />,
-              text: UI_TEXT.extractFailed,
+              text: strings.extractFailed,
               accent: 'text-red-200/90',
             };
 
@@ -227,16 +268,16 @@ function PageCard({
   );
 }
 
-function AssistantMeta({ engine }: { engine?: EngineId }) {
+function AssistantMeta({ engine, lang }: { engine?: EngineId; lang: Lang }) {
   if (!engine) return null;
   return (
     <div className="mt-1.5 text-[10px] uppercase tracking-wider text-zinc-600">
-      {ENGINE_LABEL[engine]}
+      {ENGINE_LABELS[lang][engine]}
     </div>
   );
 }
 
-function MessageBubble({ message }: { message: ChatMessage }) {
+function MessageBubble({ message, lang }: { message: ChatMessage; lang: Lang }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -249,12 +290,12 @@ function MessageBubble({ message }: { message: ChatMessage }) {
   return (
     <div className="markdown-body max-w-full break-words text-[13px] leading-relaxed text-zinc-200">
       <ReactMarkdown>{message.content}</ReactMarkdown>
-      <AssistantMeta engine={message.engine} />
+      <AssistantMeta engine={message.engine} lang={lang} />
     </div>
   );
 }
 
-function StreamingBubble({ text, phase }: { text: string; phase: Phase }) {
+function StreamingBubble({ text, phase, lang }: { text: string; phase: Phase; lang: Lang }) {
   return (
     <div className="markdown-body max-w-full break-words text-[13px] leading-relaxed text-zinc-200">
       {text ? (
@@ -265,19 +306,19 @@ function StreamingBubble({ text, phase }: { text: string; phase: Phase }) {
       ) : (
         <span className="flex items-center gap-2 text-zinc-500">
           <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-          {UI_TEXT.thinking}
+          {UI_TEXT[lang].thinking}
         </span>
       )}
     </div>
   );
 }
 
-function DownloadOverlay({ progress }: { progress: number }) {
+function DownloadOverlay({ progress, lang }: { progress: number; lang: Lang }) {
   const percent = Math.round(progress * 100);
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-[#0b0d12]/85 px-8 text-center backdrop-blur-sm">
       <LoaderCircle className="h-7 w-7 animate-spin text-violet-300" />
-      <div className="text-sm font-medium text-zinc-100">{UI_TEXT.downloading}</div>
+      <div className="text-sm font-medium text-zinc-100">{UI_TEXT[lang].downloading}</div>
       <div className="text-2xl font-semibold tabular-nums text-violet-300">{percent}%</div>
       <div className="h-1.5 w-full max-w-[220px] overflow-hidden rounded-full bg-white/10">
         <div
@@ -285,7 +326,7 @@ function DownloadOverlay({ progress }: { progress: number }) {
           style={{ width: `${percent}%` }}
         />
       </div>
-      <p className="text-[11px] leading-relaxed text-zinc-500">{UI_TEXT.downloadHint}</p>
+      <p className="text-[11px] leading-relaxed text-zinc-500">{UI_TEXT[lang].downloadHint}</p>
     </div>
   );
 }
@@ -299,6 +340,7 @@ export default function App() {
   if (!clientRef.current) clientRef.current = new AIClient();
   const client = clientRef.current;
 
+  const [lang, setLang] = useState<Lang>('ru');
   const [engineStatus, setEngineStatus] = useState<EngineStatus>('checking');
   const [page, setPage] = useState<PageInfo | null>(null);
   const [pageStatus, setPageStatus] = useState<PageStatus>('loading');
@@ -318,10 +360,33 @@ export default function App() {
 
   const busy = phase !== 'idle';
   const engineUsable = engineStatus === 'chrome-ai' || engineStatus === 'webgpu-local';
+  const strings = UI_TEXT[lang];
+  const actions = PROMPT_ACTIONS_BY_LANG[lang];
 
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  /* Восстанавливаем выбранный язык при открытии панели. */
+  useEffect(() => {
+    let cancelled = false;
+    void loadLang().then((saved) => {
+      if (!cancelled) setLang(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /* Держим <html lang> в актуальном состоянии для корректных шрифтов/скринридеров. */
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  const switchLang = useCallback((next: Lang) => {
+    setLang(next);
+    saveLang(next);
+  }, []);
 
   /* Определяем доступный движок один раз при открытии панели. */
   useEffect(() => {
@@ -358,7 +423,7 @@ export default function App() {
         return;
       }
 
-      const fallbackTitle = tab.title || UI_TEXT.unnamedTab;
+      const fallbackTitle = tab.title || '';
       const response = await sendExtractRequest(tab.id);
 
       if (!response?.ok || !response.content) {
@@ -450,7 +515,7 @@ export default function App() {
 
       try {
         const result = await client.generate(
-          SYSTEM_PROMPT_RU,
+          SYSTEM_PROMPTS[lang],
           history,
           {
             onToken: (token) => {
@@ -477,18 +542,18 @@ export default function App() {
             { role: 'assistant', content: finalText, engine: result.engine },
           ]);
         } else {
-          setError(`${UI_TEXT.engineError}: движок вернул пустой ответ.`);
+          setError(`${strings.engineError}: ${strings.emptyResponse}`);
         }
       } catch (caught) {
         if (controller.signal.aborted) {
           if (acc.trim()) {
             setMessages((prev) => [
               ...prev,
-              { role: 'assistant', content: `${acc}\n\n_${UI_TEXT.stopped}._` },
+              { role: 'assistant', content: `${acc}\n\n_${strings.stopped}._` },
             ]);
           }
         } else {
-          setError(toErrorMessage(caught));
+          setError(localizeError(toErrorMessage(caught), strings));
         }
       } finally {
         abortRef.current = null;
@@ -497,7 +562,7 @@ export default function App() {
         setDownloadProgress(0);
       }
     },
-    [client, engineStatus],
+    [client, engineStatus, lang, strings],
   );
 
   const stopGeneration = useCallback(() => {
@@ -523,17 +588,18 @@ export default function App() {
   /* Кнопки-действия над статьёй. */
   const runAction = useCallback(
     (actionId: PromptActionId) => {
-      const action = PROMPT_ACTIONS.find((item) => item.id === actionId);
+      const action = actions.find((item) => item.id === actionId);
       if (!action || !page?.content || busy || !engineUsable) return;
       const includeContent = contextUrlRef.current !== page.url;
       const prompt = buildActionPrompt(action, page.content, {
         includeContent,
         pageTitle: page.title,
+        lang,
       });
       if (includeContent) contextUrlRef.current = page.url;
       void run(prompt);
     },
-    [busy, engineUsable, page, run],
+    [actions, busy, engineUsable, lang, page, run],
   );
 
   /* Свободный вопрос: первый запрос получает контекст страницы. */
@@ -547,7 +613,7 @@ export default function App() {
         prompt = question;
       } else {
         contextUrlRef.current = page.url;
-        prompt = buildContextualPrompt(question, page.title, page.url, page.content);
+        prompt = buildContextualPrompt(question, page.title, page.url, page.content, lang);
       }
     }
 
@@ -555,7 +621,7 @@ export default function App() {
     const element = textareaRef.current;
     if (element) element.style.height = 'auto';
     void run(prompt);
-  }, [busy, engineUsable, input, page, run]);
+  }, [busy, engineUsable, input, lang, page, run]);
 
   const handleTextareaKeyDown = (event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -576,25 +642,32 @@ export default function App() {
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold text-zinc-100">LocalMind</div>
-          <div className="text-[10px] text-zinc-500">Локальный ИИ-ассистент</div>
+          <div className="text-[10px] text-zinc-500">{strings.tagline}</div>
         </div>
+        <LangToggle lang={lang} onChange={switchLang} />
         <button
           type="button"
-          title={UI_TEXT.clear}
+          title={strings.clear}
           disabled={busy || messages.length === 0}
           onClick={clearChat}
           className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-300 disabled:pointer-events-none disabled:opacity-40"
         >
           <RotateCcw className="h-4 w-4" />
         </button>
-        <EngineBadge status={engineStatus} />
+        <EngineBadge status={engineStatus} lang={lang} />
       </header>
 
       {/* Страница + действия */}
       <div className="space-y-2 px-3.5 pt-3">
-        <PageCard status={pageStatus} page={page} busy={busy} onReload={() => void loadPage()} />
+        <PageCard
+          status={pageStatus}
+          page={page}
+          busy={busy}
+          onReload={() => void loadPage()}
+          lang={lang}
+        />
         <div className="flex flex-col gap-1.5">
-          {PROMPT_ACTIONS.map((action) => {
+          {actions.map((action) => {
             const Icon = ACTION_ICONS[action.id];
             return (
               <button
@@ -618,7 +691,7 @@ export default function App() {
           {engineStatus === 'none' && (
             <div className="flex gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.07] px-3 py-2.5 text-[12px] leading-relaxed text-amber-200/90">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-              <span>{UI_TEXT.engineNoneHint}</span>
+              <span>{strings.engineNoneHint}</span>
             </div>
           )}
 
@@ -635,23 +708,25 @@ export default function App() {
                 <Sparkles className="h-5 w-5 text-violet-300" />
               </div>
               <p className="max-w-[250px] text-[13px] leading-relaxed text-zinc-400">
-                {UI_TEXT.emptyState}
+                {strings.emptyState}
               </p>
               <div className="flex items-center gap-1.5 text-[11px] text-zinc-600">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                {UI_TEXT.emptyStateHint}
+                {strings.emptyStateHint}
               </div>
             </div>
           )}
 
           {messages.map((message, index) => (
-            <MessageBubble key={`${message.role}-${index}`} message={message} />
+            <MessageBubble key={`${message.role}-${index}`} message={message} lang={lang} />
           ))}
 
-          {streamingText !== null && <StreamingBubble text={streamingText} phase={phase} />}
+          {streamingText !== null && (
+            <StreamingBubble text={streamingText} phase={phase} lang={lang} />
+          )}
         </div>
 
-        {phase === 'downloading' && <DownloadOverlay progress={downloadProgress} />}
+        {phase === 'downloading' && <DownloadOverlay progress={downloadProgress} lang={lang} />}
       </main>
 
       {/* Ввод */}
@@ -666,13 +741,13 @@ export default function App() {
               resizeTextarea();
             }}
             onKeyDown={handleTextareaKeyDown}
-            placeholder={UI_TEXT.inputPlaceholder}
+            placeholder={strings.inputPlaceholder}
             className="max-h-28 min-h-[22px] flex-1 resize-none bg-transparent text-[13px] leading-relaxed text-zinc-200 placeholder:text-zinc-600 focus:outline-none"
           />
           {busy ? (
             <button
               type="button"
-              title={UI_TEXT.stop}
+              title={strings.stop}
               onClick={stopGeneration}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-500/80 text-white transition-colors hover:bg-red-500"
             >
@@ -681,7 +756,7 @@ export default function App() {
           ) : (
             <button
               type="button"
-              title="Отправить"
+              title={strings.send}
               disabled={!input.trim() || !engineUsable}
               onClick={submitInput}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-violet-500 text-white transition-colors hover:bg-violet-400 disabled:pointer-events-none disabled:opacity-30"
@@ -692,7 +767,7 @@ export default function App() {
         </div>
         <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] text-zinc-600">
           <ShieldCheck className="h-3 w-3" />
-          {UI_TEXT.emptyStateHint}
+          {strings.emptyStateHint}
         </div>
       </footer>
     </div>
