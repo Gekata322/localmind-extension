@@ -11,10 +11,12 @@ A Chrome (Manifest V3) side-panel extension built with [WXT](https://wxt.dev), R
 
 ## Features
 
-- **Side Panel UI** (opens on toolbar click, Russian locale) with one-click article actions:
-  - «Суть статьи» — concise article summary
-  - «Главные тезисы» — key takeaways as a bullet list
-  - «Объясни просто» — plain-language explanation
+- **Side Panel UI** (opens on toolbar click) with one-click article actions:
+  - «Суть статьи» / *Summarize* — concise article summary
+  - «Главные тезисы» / *Key points* — key takeaways as a bullet list
+  - «Объясни просто» / *Explain simply* — plain-language explanation
+- **EN/RU switcher for every UI label** — one toggle in the header changes buttons,
+  hints, errors and the prompts sent to the model; the choice is persisted via `chrome.storage`
 - **Free-form follow-up questions** about the current article
 - **Two local AI engines behind one interface:**
   - **Chrome AI** — the built-in Prompt API (`window.LanguageModel`, Gemini Nano), available in Chrome 131+ (see [flags](#enabling-chrome-built-in-ai))
@@ -33,7 +35,7 @@ flowchart LR
         C --> D{Engine}
         D -->|available| E[Chrome Built-in AI<br/>LanguageModel API]
         D -->|fallback| F[WebLLM + WebGPU<br/>Qwen2.5-1.5B-Instruct]
-        E --> H[Streaming Markdown<br/>answers in Russian]
+        E --> H[Streaming Markdown<br/>answers]
         F --> H
     end
     F -. first run only .-> I[(Model weights<br/>~1 GB, cached)]
@@ -86,7 +88,8 @@ No `host_permissions`. No remote code. The content script listens only for a mes
 - [ ] `.output/chrome-mv3` loads via `chrome://extensions` with no manifest warnings
 - [ ] Toolbar icon opens the side panel on the current tab
 - [ ] Engine badge shows **Chrome AI** (flags on) or **WebGPU Local** (fallback)
-- [ ] «Суть статьи» / «Главные тезисы» / «Объясни просто» produce streaming Markdown answers in Russian
+- [ ] The **EN/RU toggle** in the header switches every label instantly and survives panel reopen
+- [ ] «Суть статьи» / «Главные тезисы» / «Объясни просто» produce streaming Markdown answers
 - [ ] Free-form question in the input uses the loaded article as context
 - [ ] Restricted page (`chrome://settings`) shows a friendly error instead of crashing
 - [ ] First WebGPU run shows the download progress overlay; the second run is instant (cached weights)
@@ -97,17 +100,19 @@ No `host_permissions`. No remote code. The content script listens only for a mes
 ├── entrypoints/
 │   ├── background.ts          # side panel behavior (opens on icon click)
 │   ├── content.ts             # Readability extraction, answers panel requests
-│   └── sidepanel/             # React 19 UI (Russian locale, dark theme)
+│   └── sidepanel/             # React 19 UI (EN/RU locales, dark theme)
 │       ├── App.tsx
 │       ├── index.html
 │       ├── main.tsx
 │       └── style.css
 ├── utils/
 │   ├── aiEngine.ts            # Chrome AI + WebLLM engines behind one interface
+│   ├── i18n.ts                # EN/RU UI strings + language preference (chrome.storage)
 │   ├── messages.ts            # messaging protocol (panel ↔ content script ↔ background)
-│   └── prompts.ts             # Russian prompt templates + UI strings
+│   └── prompts.ts             # bilingual prompt templates + action labels
 ├── scripts/gen-icons.mjs      # deterministic PNG/SVG icon generator (no dependencies)
 ├── public/icon/               # generated icons (gitignored)
+├── GUIDE-RU.md                # quick-start guide in Russian
 └── .github/workflows/build.yml
 ```
 
