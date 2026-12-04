@@ -104,6 +104,7 @@ No `host_permissions`. No remote code. The content script listens only for a mes
 │       └── style.css
 ├── utils/
 │   ├── aiEngine.ts            # Chrome AI + WebLLM engines behind one interface
+│   ├── messages.ts            # messaging protocol (panel ↔ content script ↔ background)
 │   └── prompts.ts             # Russian prompt templates + UI strings
 ├── scripts/gen-icons.mjs      # deterministic PNG/SVG icon generator (no dependencies)
 ├── public/icon/               # generated icons (gitignored)
